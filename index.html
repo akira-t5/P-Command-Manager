@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P‐Command Manager</title>
+    <link rel="manifest" href="manifest.json">
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js')
+          .then(() => console.log('Service Worker 登録成功'))
+          .catch(err => console.error('Service Worker 登録失敗', err));
+      }
+    </script>
+    <style>
+        :root {
+            --bg-color: #1a1e24;
+            --card-bg: #222831;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --accent-color: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --danger-color: #f87171;
+            --border-color: #2e3744;
+            --input-bg: #15191e;
+        }
+
+        * {
+            box-sizing: border-box;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            letter-spacing: -0.01em;
+        }
+
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0 0 8px 0;
+        }
+
+        .header-sub {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin: 0;
+        }
+
+        .version-badge {
+            font-family: "SFMono-Regular", Consolas, monospace;
+            font-size: 0.75rem;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            padding: 2px 8px;
+            border-radius: 12px;
+            color: var(--accent-color);
+        }
+
+        .form-card {
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 32px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+        }
+
+        .btn-submit {
+            background-color: var(--text-main);
+            color: var(--bg-color);
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .btn-submit:hover {
+            background-color: #e5e7eb;
+            transform: translateY(-1px);
+        }
+
+        .command-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .command-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            position: relative;
+        }
+
+        .command-card:hover {
+            border-color: #3f4a5a;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 14px;
+        }
+
+        .command-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .info-tooltip-container {
+            position: relative;
+            display: inline-block;
+        }
+
+        .info-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #2e3744;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: help;
+        }
+
+        .info-icon:hover {
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+        }
+
+        .tooltip-text {
+            visibility: hidden;
+            width: 260px;
+            background-color: #090d16;
+            color: #fff;
+            text-align: left;
+            border-radius: 8px;
+            padding: 12px;
+            position: absolute;
+            z-index: 10;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            font-weight: normal;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #090d16 transparent transparent transparent;
+        }
+
+        .info-tooltip-container:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+            transform: translateX(-50%) translateY(-4px);
+        }
+
+        .command-code {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            padding: 14px 16px;
+            border-radius: 8px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Monaco, monospace;
+            font-size: 0.9rem;
+            color: var(--accent-color);
+            margin-bottom: 12px;
+            word-break: break-all;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .btn-action {
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border: none;
+        }
+
+        .btn-copy {
+            background-color: rgba(56, 189, 248, 0.1);
+            color: var(--accent-color);
+            flex: 1;
+        }
+
+        .btn-copy:hover {
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+        }
+
+        .btn-delete {
+            background-color: transparent;
+            color: #6b7280;
+        }
+
+        .btn-delete:hover {
+            color: var(--danger-color);
+            background-color: rgba(248, 113, 113, 0.05);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #000000;
+            color: #ffffff;
+            padding: 12px 28px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            opacity: 0;
+            visibility: hidden;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .toast.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>P‐Command Manager</h1>
+        <p class="header-sub">
+            <span>トークン消費を最適化するプロンプト・ライブラリ</span>
+            <span class="version-badge">ver1.0.0</span>
+        </p>
+    </header>
+
+    <div class="form-card">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="cmdTitle">機能名</label>
+                <input type="text" id="cmdTitle" class="form-control" placeholder="履歴のリセット">
+            </div>
+            <div class="form-group">
+                <label for="cmdText">コマンド / プロンプト</label>
+                <input type="text" id="cmdText" class="form-control" placeholder="/clear">
+            </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 20px;">
+            <label for="cmdDesc">説明（はてなマークにホバーで表示されます）</label>
+            <textarea id="cmdDesc" class="form-control" rows="2" placeholder="会話履歴をリセットしてトークンサイズを初期化します。"></textarea>
+        </div>
+        <button onclick="addCommand()" class="btn-submit">コマンドを保存</button>
+    </div>
+
+    <div id="commandList" class="command-list"></div>
+</div>
+
+<div id="toast" class="toast">コピーしました</div>
+
+<script>
+    const defaultCommands = [
+        { title: "コンテキストのクリア", text: "/clear", desc: "これまでの会話履歴をリセットし、トークン消費の肥大化を防ぎます（ターミナル用）。" },
+        { title: "思考レベルの調整（中）", text: "/effort medium", desc: "思考の深さを中程度に抑え、簡単な作業でのトークン無駄遣いを防ぎます。" },
+        { title: "思考レベルの調整（低）", text: "/effort low", desc: "単純な修正やコマンド実行など、推論トークンを極限まで削りたい時に使用します。" },
+        { title: "履歴の要約・圧縮", text: "/compact", desc: "これまでの文脈を保ったまま、会話履歴を要約して入力トークンサイズを縮小します。" },
+        { title: "文脈外のクイック質問", text: "/btw ", desc: "現在のタスク履歴（文脈）を汚さずに、ちょっとした別の質問を投げたい時に使用します。" },
+        { title: "極限まで簡潔に指示", text: "回答は常に簡潔に、結論から述ってください。前提知識や挨拶、まとめの言葉は一切不要です。", desc: "Web版やAPIのカスタムインストラクションに登録、またはプロンプトの末尾に添えて出力トークンを削ります。" },
+        { title: "ピンポイントコード修正", text: "コードを修正する場合は、修正された部分のコードブロックのみを出力してください。前後の解説は不要です。", desc: "AIがソースコード全体を再出力するのを防ぎ、出力トークンを大幅に節約します。" },
+        { title: "解説なし出力指示", text: "ステップ文や挨拶、説明文は省き、純粋な成果物（コード/文章）のみを出力してください。", desc: "解説部分にかかる無駄な出力トークンと時間を完全にカットします。" }
+    ];
+
+    let commands = JSON.parse(localStorage.getItem('claude_commands')) || defaultCommands;
+
+    function renderCommands() {
+        const listContainer = document.getElementById('commandList');
+        listContainer.innerHTML = '';
+
+        commands.forEach((cmd, index) => {
+            const card = document.createElement('div');
+            card.className = 'command-card';
+            card.innerHTML = `
+                <div class="card-header">
+                    <div class="command-title">${escapeHTML(cmd.title)}</div>
+                    <div class="info-tooltip-container">
+                        <span class="info-icon">?</span>
+                        <div class="tooltip-text">${escapeHTML(cmd.desc || '説明はありません。')}</div>
+                    </div>
+                </div>
+                <div class="command-code" id="code-${index}">${escapeHTML(cmd.text)}</div>
+                <div class="card-actions">
+                    <button class="btn-action btn-copy" onclick="copyToClipboard('${index}', this)">コピー</button>
+                    <button class="btn-action btn-delete" onclick="deleteCommand(${index})">削除</button>
+                </div>
+            `;
+            listContainer.appendChild(card);
+        });
+    }
+
+    function addCommand() {
+        const title = document.getElementById('cmdTitle').value.trim();
+        const text = document.getElementById('cmdText').value.trim();
+        const desc = document.getElementById('cmdDesc').value.trim();
+
+        if (!title || !text) {
+            alert('機能名とコマンドは必須項目です。');
+            return;
+        }
+
+        commands.unshift({ title, text, desc });
+        saveToLocalStorage();
+
+        document.getElementById('cmdTitle').value = '';
+        document.getElementById('cmdText').value = '';
+        document.getElementById('cmdDesc').value = '';
+        renderCommands();
+        showToast('新しいコマンドを保存しました');
+    }
+
+    function deleteCommand(index) {
+        if(confirm('このコマンドを削除しますか？')) {
+            commands.splice(index, 1);
+            saveToLocalStorage();
+            renderCommands();
+        }
+    }
+
+    function copyToClipboard(index, button) {
+        const textToCopy = commands[index].text;
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            button.textContent = 'コピー完了';
+            showToast('クリップボードにコピーしました');
+
+            setTimeout(() => {
+                button.textContent = 'コピー';
+            }, 2000);
+        }).catch(err => {
+            alert('コピーに失敗しました: ' + err);
+        });
+    }
+
+    function saveToLocalStorage() {
+        localStorage.setItem('claude_commands', JSON.stringify(commands));
+    }
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        setTimeout(() => { toast.classList.remove('show'); }, 2500);
+    }
+
+    function escapeHTML(str) {
+        return str.replace(/[&<>'"]/g, 
+            tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+        );
+    }
+
+    renderCommands();
+</script>
+</body>
+</html>
